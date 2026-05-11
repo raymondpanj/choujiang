@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HTML5抽奖系统</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-gift"></i> HTML5抽奖系统</h1>
+            <p class="subtitle">从Excel导入电话号码，设置中奖级别，抽取幸运号码</p>
+        </header>
+
+        <div class="main-content">
+            <div class="left-panel">
+                <section class="upload-section card">
+                    <h2><i class="fas fa-file-upload"></i> 1. 导入Excel文件</h2>
+                    <div class="upload-area" id="dropArea">
+                        <i class="fas fa-cloud-upload-alt"></i>
+                        <p>拖放Excel文件到此处或点击选择文件</p>
+                        <p class="file-format">支持 .xlsx, .xls, .csv 格式</p>
+                        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+                        <button class="btn" id="selectFileBtn"><i class="fas fa-folder-open"></i> 选择文件</button>
+                    </div>
+                    <div class="file-info" id="fileInfo">
+                        <p>尚未选择文件</p>
+                    </div>
+                    <div class="phone-count" id="phoneCount">
+                        <p>已加载号码: <span>0</span> 个</p>
+                    </div>
+                </section>
+
+                <section class="prize-settings card">
+                    <h2><i class="fas fa-trophy"></i> 2. 设置中奖级别</h2>
+                    <div class="settings-controls">
+                        <button class="btn" id="addLevelBtn"><i class="fas fa-plus"></i> 添加级别</button>
+                        <button class="btn btn-secondary" id="resetLevelsBtn"><i class="fas fa-redo"></i> 重置</button>
+                    </div>
+
+                    <div class="levels-container" id="levelsContainer">
+                        <!-- 级别将通过JS动态添加 -->
+                        <div class="level-item">
+                            <div class="level-header">
+                                <span class="level-name">一等奖</span>
+                                <button class="btn-delete-level"><i class="fas fa-times"></i></button>
+                            </div>
+                            <div class="level-controls">
+                                <div class="control-group">
+                                    <label>中奖数量:</label>
+                                    <input type="number" class="level-count" min="1" value="1">
+                                </div>
+                                <div class="control-group">
+                                    <label>奖品名称:</label>
+                                    <input type="text" class="prize-name" value="iPhone 15">
+                                </div>
+                                <div class="color-picker">
+                                    <label>显示颜色:</label>
+                                    <input type="color" class="level-color" value="#FF6B6B">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="right-panel">
+                <section class="lottery-controls card">
+                    <h2><i class="fas fa-random"></i> 3. 抽奖控制</h2>
+                    <div class="control-buttons">
+                        <button class="btn btn-primary" id="startLotteryBtn" disabled>
+                            <i class="fas fa-play"></i> 开始抽奖
+                        </button>
+                        <button class="btn btn-secondary" id="stopLotteryBtn" disabled>
+                            <i class="fas fa-stop"></i> 停止抽奖
+                        </button>
+                        <button class="btn btn-reset" id="resetLotteryBtn">
+                            <i class="fas fa-undo"></i> 重置抽奖
+                        </button>
+                    </div>
+
+                    <div class="lottery-status">
+                        <div class="status-item">
+                            <span class="status-label">当前级别:</span>
+                            <span class="status-value" id="currentLevel">未设置</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">剩余号码:</span>
+                            <span class="status-value" id="remainingPhones">0</span>
+                        </div>
+                        <div class="status-item">
+                            <span class="status-label">已抽奖项:</span>
+                            <span class="status-value" id="drawnPrizes">0</span>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="winner-display card">
+                    <h2><i class="fas fa-crown"></i> 4. 中奖号码显示</h2>
+                    <div class="display-area" id="displayArea">
+                        <div class="initial-message">
+                            <i class="fas fa-star"></i>
+                            <p>中奖号码将在这里显示</p>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="winners-list card">
+                    <h2><i class="fas fa-list-ol"></i> 5. 中奖名单</h2>
+                    <div class="list-controls">
+                        <button class="btn" id="exportBtn" disabled><i class="fas fa-download"></i> 导出名单</button>
+                        <button class="btn btn-secondary" id="clearWinnersBtn"><i class="fas fa-trash"></i> 清空名单</button>
+                    </div>
+                    <div class="winners-table-container">
+                        <table class="winners-table" id="winnersTable">
+                            <thead>
+                                <tr>
+                                    <th>级别</th>
+                                    <th>中奖号码</th>
+                                    <th>奖品</th>
+                                    <th>时间</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <!-- 中奖记录将通过JS动态添加 -->
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <footer>
+            <p>HTML5抽奖系统 &copy; 2026 | 支持Excel文件导入，自定义中奖级别</p>
+        </footer>
+    </div>
+
+    <div class="notification" id="notification">
+        <span id="notificationText"></span>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
