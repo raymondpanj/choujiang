@@ -98,7 +98,7 @@ class LotterySystem {
 
         // 显示文件信息
         document.getElementById('fileInfo').innerHTML = `
-            <p><i class="fas fa-file-excel"></i> 已选择文件: ${file.name}</p>
+            <p><i class="fas fa-file-excel"></i> 已选择文件: ${this.escapeHtml(file.name)}</p>
             <p>文件大小: ${(file.size / 1024).toFixed(2)} KB</p>
         `;
 
@@ -154,20 +154,48 @@ class LotterySystem {
     extractPhoneNumbers(data) {
         const phones = [];
 
-        // 遍历所有行和列，查找电话号码
-        data.forEach(row => {
-            if (Array.isArray(row)) {
-                row.forEach(cell => {
-                    if (cell) {
-                        // 提取数字（假设电话号码是纯数字或包含数字）
-                        const phoneStr = String(cell).replace(/\D/g, '');
-                        if (phoneStr.length >= 7 && phoneStr.length <= 15) {
-                            phones.push(phoneStr);
-                        }
-                    }
-                });
+        // 判断是否为有效电话号码
+        const isValidPhone = (str) => {
+            const digits = String(str).replace(/\D/g, '');
+            return digits.length >= 7 && digits.length <= 15;
+        };
+
+        // 尝试从表头识别电话号码列
+        let phoneColumnIndex = -1;
+        const headerRow = data[0];
+        if (Array.isArray(headerRow)) {
+            for (let i = 0; i < headerRow.length; i++) {
+                const header = String(headerRow[i] || '').toLowerCase();
+                if (/电话|phone|手机|mobile|tel/i.test(header)) {
+                    phoneColumnIndex = i;
+                    break;
+                }
             }
-        });
+        }
+
+        // 如果有表头列，只从该列提取
+        const startRow = phoneColumnIndex >= 0 ? 1 : 0;
+        if (phoneColumnIndex >= 0) {
+            for (let rowIdx = startRow; rowIdx < data.length; rowIdx++) {
+                const row = data[rowIdx];
+                if (!Array.isArray(row)) continue;
+                const cell = row[phoneColumnIndex];
+                if (cell && isValidPhone(cell)) {
+                    phones.push(String(cell).replace(/\D/g, ''));
+                }
+            }
+        } else {
+            // 回退：遍历所有单元格
+            data.forEach(row => {
+                if (Array.isArray(row)) {
+                    row.forEach(cell => {
+                        if (cell && isValidPhone(cell)) {
+                            phones.push(String(cell).replace(/\D/g, ''));
+                        }
+                    });
+                }
+            });
+        }
 
         // 去重
         return [...new Set(phones)];
@@ -209,7 +237,7 @@ class LotterySystem {
             levelElement.className = 'level-item';
             levelElement.innerHTML = `
                 <div class="level-header">
-                    <span class="level-name">${level.name}</span>
+                    <span class="level-name">${this.escapeHtml(level.name)}</span>
                     <button class="btn-delete-level" data-index="${index}">
                         <i class="fas fa-times"></i>
                     </button>
@@ -223,7 +251,7 @@ class LotterySystem {
                     <div class="control-group">
                         <label>奖品名称:</label>
                         <input type="text" class="prize-name"
-                               value="${level.prize}" data-index="${index}">
+                               value="${this.escapeHtml(level.prize)}" data-index="${index}">
                     </div>
                     <div class="color-picker">
                         <label>显示颜色:</label>
@@ -248,7 +276,13 @@ class LotterySystem {
         document.querySelectorAll('.level-count').forEach(input => {
             input.addEventListener('change', (e) => {
                 const index = parseInt(e.target.dataset.index);
-                this.levels[index].count = parseInt(e.target.value);
+                let count = parseInt(e.target.value);
+                if (isNaN(count) || count < 1) {
+                    count = 1;
+                    e.target.value = 1;
+                    this.showNotification('每级中奖数量至少为1', 'warning');
+                }
+                this.levels[index].count = count;
             });
         });
 
@@ -292,6 +326,16 @@ class LotterySystem {
             return;
         }
 
+        // 检查中奖总数是否超过可用号码数
+        const totalNeeded = this.levels.reduce((sum, l) => sum + l.count, 0);
+        if (totalNeeded > this.remainingPhones.length) {
+            this.showNotification(
+                `奖项总数(${totalNeeded})超过可用号码数(${this.remainingPhones.length})，请调整奖项设置`,
+                'warning'
+            );
+            return;
+        }
+
         // 检查当前级别是否还有剩余奖项
         const currentLevel = this.levels[this.currentLevelIndex];
         const drawnCount = this.winners.filter(w => w.level === currentLevel.name).length;
@@ -332,6 +376,19 @@ class LotterySystem {
             this.remainingPhones = [...this.phoneNumbers];
             this.winners = [];
             this.currentLevelIndex = 0;
+
+            // 清空中奖显示区
+            document.getElementById('displayArea').innerHTML = `
+                <div class="initial-message">
+                    <i class="fas fa-star"></i>
+                    <p>中奖号码将在这里显示</p>
+                </div>
+            `;
+
+            // 清空表格和禁用导出
+            this.renderWinnersTable();
+            document.getElementById('exportBtn').disabled = true;
+
             this.updateUI();
             this.showNotification('抽奖已重置', 'info');
         }
@@ -353,11 +410,11 @@ class LotterySystem {
                     const randomPhone = this.remainingPhones[randomIndex];
 
                     displayArea.innerHTML = `
-                        <div class="winner-number" style="color: ${this.levels[this.currentLevelIndex].color}">
-                            ${randomPhone}
+                        <div class="winner-number" style="color: ${this.escapeHtml(this.levels[this.currentLevelIndex].color)}">
+                            ${this.escapeHtml(randomPhone)}
                         </div>
                         <div style="margin-top: 10px; font-size: 1.2rem;">
-                            正在抽取: ${this.levels[this.currentLevelIndex].name}
+                            正在抽取: ${this.escapeHtml(this.levels[this.currentLevelIndex].name)}
                         </div>
                     `;
                 }
@@ -433,13 +490,13 @@ class LotterySystem {
         const displayArea = document.getElementById('displayArea');
         displayArea.innerHTML = `
             <div style="text-align: center;">
-                <div class="winner-number" style="color: ${winner.color}; font-size: 3.5rem;">
-                    ${winner.phone}
+                <div class="winner-number" style="color: ${this.escapeHtml(winner.color)}; font-size: 3.5rem;">
+                    ${this.escapeHtml(winner.phone)}
                 </div>
                 <div style="margin-top: 20px; font-size: 1.5rem;">
-                    <div>${winner.level}</div>
-                    <div style="font-size: 1.2rem; margin-top: 10px;">奖品: ${winner.prize}</div>
-                    <div style="font-size: 1rem; margin-top: 10px; opacity: 0.8;">${winner.time}</div>
+                    <div>${this.escapeHtml(winner.level)}</div>
+                    <div style="font-size: 1.2rem; margin-top: 10px;">奖品: ${this.escapeHtml(winner.prize)}</div>
+                    <div style="font-size: 1rem; margin-top: 10px; opacity: 0.8;">${this.escapeHtml(winner.time)}</div>
                 </div>
             </div>
         `;
@@ -453,10 +510,10 @@ class LotterySystem {
         this.winners.forEach(winner => {
             const row = document.createElement('tr');
             row.innerHTML = `
-                <td style="color: ${winner.color}; font-weight: bold;">${winner.level}</td>
-                <td>${winner.phone}</td>
-                <td>${winner.prize}</td>
-                <td>${winner.time}</td>
+                <td style="color: ${this.escapeHtml(winner.color)}; font-weight: bold;">${this.escapeHtml(winner.level)}</td>
+                <td>${this.escapeHtml(winner.phone)}</td>
+                <td>${this.escapeHtml(winner.prize)}</td>
+                <td>${this.escapeHtml(winner.time)}</td>
             `;
             tbody.appendChild(row);
         });
@@ -469,12 +526,15 @@ class LotterySystem {
             return;
         }
 
+        // 转义 CSV 字段：包裹双引号，内部双引号转义为两个双引号
+        const escapeCSV = (field) => `"${String(field).replace(/"/g, '""')}"`;
+
         // 创建CSV内容
         let csvContent = 'data:text/csv;charset=utf-8,\uFEFF';
         csvContent += '奖项级别,中奖号码,奖品,中奖时间\n';
 
         this.winners.forEach(winner => {
-            csvContent += `${winner.level},${winner.phone},${winner.prize},${winner.time}\n`;
+            csvContent += `${escapeCSV(winner.level)},${escapeCSV(winner.phone)},${escapeCSV(winner.prize)},${escapeCSV(winner.time)}\n`;
         });
 
         // 创建下载链接
@@ -564,6 +624,16 @@ class LotterySystem {
         setTimeout(() => {
             notification.classList.remove('show');
         }, 3000);
+    }
+
+    // HTML 转义，防止 XSS 攻击
+    escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
     // 生成随机颜色
