@@ -192,8 +192,8 @@ class LotterySystem {
                         if (cell && isValidPhone(cell)) {
                             phones.push(String(cell).replace(/\D/g, ''));
                         }
-                    }
-                });
+                    });
+                }
             });
         }
 
